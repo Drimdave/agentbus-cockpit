@@ -9,7 +9,7 @@ import { FolderListing } from '../data/folderBrowse';
 import { FolderBrowser } from './FolderBrowser';
 import { CloseIcon, PlusIcon } from './Icons';
 import { Loading, Notice, WithCode } from './Notice';
-import { LOADING, SESSION } from '../words';
+import { SESSION } from '../words';
 
 interface NewSessionDialogProps {
   // The saved agents (GET /api/v0/agents).
@@ -298,6 +298,11 @@ export const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
   return (
     <>
     <Dialog title={`New ${SESSION}`} onClose={onClose} busy={starting} onSubmit={submit} className="session-dialog">
+      {agentsError && <Notice kind="error">{agentsError}</Notice>}
+      {!agents && !agentsError && <Loading />}
+      {!agents && agentsError && <DialogActions />}
+      {agents && (
+        <>
       <DialogBody>
         <div className="nd-field">
           <FieldLabel name="Agent" />
@@ -305,9 +310,8 @@ export const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
             name="agent"
             label="Agent"
             value={agent}
-            disabled={!agents}
-            placeholder={agents ? 'No agents' : agentsError ? '' : LOADING}
-            options={(agents ?? []).map((a) => ({
+            placeholder="No agents"
+            options={agents.map((a) => ({
               value: a.id,
               label: a.name,
               hint: found(a) ? undefined : 'not installed',
@@ -316,7 +320,7 @@ export const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
             onChange={setAgent}
           />
           {chosen && <span className="nd-note">{agentLine(chosen, harnesses)}</span>}
-          {agents && agents.length === 0 && (
+          {agents.length === 0 && (
             <span className="nd-note">
               No agents yet.{' '}
               {onAddAgent && (
@@ -326,7 +330,6 @@ export const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
               )}
             </span>
           )}
-          {agentsError && <Notice kind="error">{agentsError}</Notice>}
         </div>
         {byMachine && (
           <div className="nd-field">
@@ -477,11 +480,13 @@ export const NewSessionDialog: React.FC<NewSessionDialogProps> = ({
           </Notice>
         )}
         <DialogActions>
-          <Button kind="primary" type="submit" className="nd-start" disabled={starting || !agents || !machineOk}>
+          <Button kind="primary" type="submit" className="nd-start" disabled={starting || !machineOk}>
             {checking ? 'Checking…' : starting ? 'Starting…' : 'Start'}
           </Button>
         </DialogActions>
       </div>
+        </>
+      )}
     </Dialog>
     {browseFolder && browsing !== null && (
       <FolderBrowser
