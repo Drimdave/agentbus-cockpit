@@ -40,6 +40,10 @@ describe('NewSessionDialog opening (#296)', () => {
     const loadAgents = () => new Promise<SavedAgent[]>((r) => (resolveAgents = r));
     const loadHarnesses = () => new Promise<Harness[]>((r) => (resolveHarnesses = r));
 
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+
     const r = await render(
       <NewSessionDialog
         loadAgents={loadAgents}
@@ -49,28 +53,37 @@ describe('NewSessionDialog opening (#296)', () => {
         folders={[{ ref: 'fld_1', name: 'app' }]}
       />
     );
+    try {
+      const dialog = document.querySelector('.session-dialog')!;
+      expect(dialog.querySelector('.loading')).not.toBeNull();
+      expect(dialog.querySelector('.nd-scroll')).toBeNull();
+      expect(dialog.querySelector('input, [role="combobox"], .nd-add-folder, .nd-start')).toBeNull();
+      expect(document.activeElement).toBe(dialog);
 
-    const dialog = document.querySelector('.session-dialog')!;
-    expect(dialog.querySelector('.loading')).not.toBeNull();
-    expect(dialog.querySelector('.nd-scroll')).toBeNull();
-    expect(dialog.querySelector('input, [role="combobox"], .nd-add-folder, .nd-start')).toBeNull();
+      // Still loading while harnesses are pending.
+      resolveAgents([DIRECT_AGENT]);
+      await flush();
+      expect(dialog.querySelector('.loading')).not.toBeNull();
+      expect(dialog.querySelector('.nd-scroll')).toBeNull();
+      expect(document.activeElement).toBe(dialog);
 
-    // Still loading while harnesses are pending.
-    resolveAgents([DIRECT_AGENT]);
-    await flush();
-    expect(dialog.querySelector('.loading')).not.toBeNull();
-    expect(dialog.querySelector('.nd-scroll')).toBeNull();
-
-    // Once both arrive, the whole form draws at once: agent summary line present,
-    // no Add folder button for a direct agent, and Start enabled.
-    resolveHarnesses(HARNESSES);
-    await flush();
-    expect(dialog.querySelector('.loading')).toBeNull();
-    expect(dialog.querySelector('.nd-scroll')).not.toBeNull();
-    expect(dialog.querySelector('.nd-note')?.textContent).toContain('Claude Code');
-    expect(dialog.querySelector('.nd-add-folder')).toBeNull();
-    expect((dialog.querySelector('.nd-start') as HTMLButtonElement).disabled).toBe(false);
-    r.unmount();
+      // Once both arrive, the whole form draws at once: agent summary line present,
+      // no Add folder button for a direct agent, Start enabled, and focus moves to
+      // the first control.
+      resolveHarnesses(HARNESSES);
+      await flush();
+      expect(dialog.querySelector('.loading')).toBeNull();
+      expect(dialog.querySelector('.nd-scroll')).not.toBeNull();
+      expect(dialog.querySelector('.nd-note')?.textContent).toContain('Claude Code');
+      expect(dialog.querySelector('.nd-add-folder')).toBeNull();
+      expect((dialog.querySelector('.nd-start') as HTMLButtonElement).disabled).toBe(false);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(dialog);
+    } finally {
+      r.unmount();
+      expect(document.activeElement).toBe(opener);
+      opener.remove();
+    }
   });
 
   it('draws a copy-agent form whole with agent details and Add folder present on its first draw', async () => {
@@ -120,7 +133,9 @@ describe('NewSessionDialog opening (#296)', () => {
     expect(dialog.querySelector('.form-error')?.textContent).toContain('agent store unavailable');
     expect(dialog.querySelector('.nd-scroll')).toBeNull();
     expect(dialog.querySelector('.nd-start')).toBeNull();
-    expect(dialog.querySelector('.nd-actions button')?.textContent).toBe('Cancel');
+    const cancel = dialog.querySelector('.nd-actions button');
+    expect(cancel?.textContent).toBe('Cancel');
+    expect(document.activeElement).toBe(cancel);
     r.unmount();
   });
 });

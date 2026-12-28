@@ -23,6 +23,9 @@ const Ctx = createContext<DialogCtx>({ close: () => undefined, busy: false });
 
 const FOCUSABLE = 'input:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
+const firstFocus = (el: HTMLElement) =>
+  el.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? el.querySelector<HTMLElement>(FOCUSABLE);
+
 export interface DialogProps {
   title: React.ReactNode;
   // The name a screen reader gives it, when the title is not plain text.
@@ -49,13 +52,24 @@ export const Dialog: React.FC<DialogProps> = ({ title, label, onClose, busy = fa
   closeRef.current = onClose;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  // Set once focus lands on a control inside the dialog, so a deferred form
+  // (shown after Loading) moves focus in once when its controls appear and
+  // never steals focus afterward.
+  const focusedControl = useRef(false);
 
   useEffect(() => {
     stack.push(id);
-    // Focus moves in: to a field marked autoFocus, else the first control.
+    // Focus moves in: to a field marked autoFocus, else the first control,
+    // else the dialog itself while its controls are still loading.
     const el = box.current;
-    if (el && !el.contains(document.activeElement)) {
-      (el.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? el.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+    if (el) {
+      if (el.contains(document.activeElement)) {
+        focusedControl.current = document.activeElement !== el;
+      } else {
+        const target = firstFocus(el);
+        focusedControl.current = !!target;
+        (target ?? el).focus();
+      }
     }
     // On document, so it runs after the dialog's own fields (a Select closes
     // its menu first and marks the key) and before the cockpit's handler on
@@ -97,6 +111,18 @@ export const Dialog: React.FC<DialogProps> = ({ title, label, onClose, busy = fa
       if (before && before.isConnected) before.focus();
     };
   }, [id]);
+
+  useEffect(() => {
+    if (focusedControl.current || stack[stack.length - 1] !== id) return;
+    const el = box.current;
+    if (!el) return;
+    const target = firstFocus(el);
+    if (!target) return;
+    focusedControl.current = true;
+    if (document.activeElement === el || !el.contains(document.activeElement)) {
+      target.focus();
+    }
+  }, [id, children]);
 
   const close = () => {
     if (!busyRef.current) closeRef.current();
