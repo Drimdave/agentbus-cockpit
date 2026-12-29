@@ -9,7 +9,7 @@
 // slot into the places marked below; until then a model call reads "Waiting on
 // the model" and a codex script is shown as code.
 import { CockpitEvent, ToolCallPair, TurnDetail } from '../types';
-import { callFailed, pairModelCalls, pairToolCalls, turnCost } from './turns';
+import { callFailed, pairModelCalls, pairToolCalls, ToolRefusal, toolRefusal, turnCost } from './turns';
 import { formatCost, formatDuration } from '../utils/format';
 import { harnessName, STATE, TOOL_STATE } from '../words';
 import { programOf } from './program';
@@ -77,6 +77,7 @@ export interface ToolCard {
   startedMs: number;
   endedMs?: number;
   result?: ToolResult;
+  refused?: ToolRefusal;
 }
 
 export interface ToolResult {
@@ -294,6 +295,10 @@ export function toolGroups(detail: TurnDetail, folder?: string): ToolGroup[] {
   for (const pair of detail.toolCalls) {
     if (pair.requested.probe) continue;
     const req = pair.requested;
+    const rawRefusal = toolRefusal(pair.refused);
+    const refused = rawRefusal
+      ? { unconfirmed: rawRefusal.unconfirmed, paths: rawRefusal.paths.map((p) => shortPath(p, folder)) }
+      : undefined;
     const card: ToolCard = {
       pair,
       call: callOf(req.exchange),
@@ -301,6 +306,7 @@ export function toolGroups(detail: TurnDetail, folder?: string): ToolGroup[] {
       startedMs: ms(req.time),
       endedMs: pair.completed ? ms(pair.completed.time) : undefined,
       result: pair.completed ? toolResult(req, pair.completed) : undefined,
+      ...(refused ? { refused } : {}),
     };
     // Tools of one reply carry its exchange. Without one, a tool joins the
     // group before it only when they were asked for at the same moment.

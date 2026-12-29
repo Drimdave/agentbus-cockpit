@@ -569,6 +569,7 @@ tr.ev-open > td { background: var(--bg); border-bottom: 1px solid var(--line); p
 .tsaid { font-size: var(--fs-m); font-style: italic; color: var(--ink3); padding: 0 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard { border: 1px solid var(--line); border-radius: 0.625rem; background: var(--panel); padding: 0.375rem 0.625rem; }
 .tcard.running { box-shadow: inset 3px 0 0 var(--run); }
+.tcard.refused { box-shadow: inset 3px 0 0 var(--amber); }
 .tcard.failed { box-shadow: inset 3px 0 0 var(--bad); }
 .tcard.sel { border-color: var(--line2); }
 /* The name keeps its own width (at least the short names' column); the
@@ -586,6 +587,9 @@ tr.ev-open > td { background: var(--bg); border-bottom: 1px solid var(--line); p
 .tcard .tdiff .add { background: var(--add-bg); color: var(--add-ink); }
 .tcard .tdiff .more { color: var(--ink3); background: var(--code-bg); }
 .tcard .tscript { margin: 0.25rem 0 0.125rem 3.875rem; font-size: var(--fs-s); background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.375rem 0.625rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink2); }
+.tcard .tref { margin: 0.125rem 0 0 3.875rem; font-family: var(--mono); font-size: var(--fs-s); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard .tref code { font-size: inherit; color: var(--ink); }
+.tref-inline code { font-size: var(--fs-xs); }
 .tcard .why { margin: 0.125rem 0 0 3.875rem; font-family: var(--mono); font-size: var(--fs-s); color: var(--bad); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-open { margin-top: 0.5rem; }
 .tgroup-t { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ink3); padding: 0 0.25rem; }

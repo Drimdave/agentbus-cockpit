@@ -94,4 +94,6 @@ export const TOOL_STATE = {
   failed: 'failed',
   running: 'running',
   none: 'no result',
+  refused: 'refused',
+  possiblyRefused: 'possibly refused',
 } as const;

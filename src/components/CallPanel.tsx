@@ -2,7 +2,7 @@ import React from 'react';
 import { toolResult } from '../data/liveStatus';
 import { turnAtWork } from '../data/turnState';
 import { promptLabel } from '../data/notice';
-import { addedContext, CallGroup, callFailed, turnNotes } from '../data/turns';
+import { addedContext, CallGroup, callFailed, toolRefusal, toolRefusalLabel, turnNotes } from '../data/turns';
 import { Level, ToolCallPair, Turn, TurnDetail } from '../types';
 import { clip, formatDuration, formatTime, toolInputSummary, toolStateClass, toolStateLabel } from '../utils/format';
 import { Markdown } from './Markdown';
@@ -34,9 +34,26 @@ interface CallPanelProps {
 
 const n = (v: number | undefined) => (v ?? 0).toLocaleString();
 
-function toolOutcome({ requested, completed }: ToolCallPair, running: boolean) {
+function toolOutcome({ requested, completed, refused }: ToolCallPair, running: boolean) {
   const state = completed && { tool_error: toolResult(requested, completed).failed };
-  return <span className={toolStateClass(state, running)}>{toolStateLabel(state, running)}</span>;
+  const ref = toolRefusal(refused);
+  return (
+    <>
+      <span className={toolStateClass(state, running)}>{toolStateLabel(state, running)}</span>
+      {ref && (
+        <span className="tref-inline">
+          <span className="sep"> · </span>
+          <span className="warn">{toolRefusalLabel(ref)}</span>
+          {ref.paths.length > 0 && (
+            <>
+              {' '}
+              <code>{ref.paths.join(', ')}</code>
+            </>
+          )}
+        </span>
+      )}
+    </>
+  );
 }
 
 // The model call level: one request and its reply, from the call's

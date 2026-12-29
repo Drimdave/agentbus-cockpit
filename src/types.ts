@@ -14,6 +14,21 @@ export interface Usage {
   cache_write_tokens?: number;
 }
 
+// On wall.refused: one write the turn's box refused, or, when unconfirmed,
+// that a tool call's result held the system's refusal words. Path, operation
+// and process are empty when unconfirmed or on Linux.
+export interface WallRefusal {
+  path?: string;
+  operation?: string;
+  process?: string;
+  count?: number;
+  expected?: boolean;
+  unconfirmed?: boolean;
+  more?: number;
+  more_calls?: number;
+  incomplete?: boolean;
+}
+
 export interface CockpitEvent {
   id: string;
   seq?: number;
@@ -36,6 +51,8 @@ export interface CockpitEvent {
   tool_input?: Record<string, unknown> | string;
   tool_output?: string;
   tool_error?: boolean;
+  commands?: string[];
+  refused?: WallRefusal;
   outcome?: string;
   // The harness's own check, not a person's request; it belongs to no turn.
   probe?: boolean;
@@ -80,6 +97,8 @@ export interface ModelCallPair {
 export interface ToolCallPair {
   requested: CockpitEvent;
   completed?: CockpitEvent;
+  // wall.refused events matched to this call by tool_id (0.7.7).
+  refused?: CockpitEvent[];
 }
 
 // A turn's state as GET /api/v0/turns gives it, with A2A's names

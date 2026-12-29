@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { turnAtWork } from '../data/turnState';
-import { callFailed, callGroups, continuityLabel, turnNotes } from '../data/turns';
+import { callFailed, callGroups, continuityLabel, ToolRefusal, toolRefusal, toolRefusalLabel, turnNotes } from '../data/turns';
 import { CockpitEvent, EventSelection, Level, SessionDetail, Turn, TurnDetail } from '../types';
 import {
   formatCost,
@@ -17,7 +17,7 @@ import {
 } from '../utils/format';
 import { Markdown } from './Markdown';
 import { Loading } from './Notice';
-import { NO_FOLDER, Session, STATE } from '../words';
+import { NO_FOLDER, Session, STATE, TOOL_STATE } from '../words';
 import { Cost } from './Cost';
 import { CallPanel, CallTab } from './CallPanel';
 import { LoadContext } from './ContextTab';
@@ -370,13 +370,16 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
 
   // Use the turn's pairs: a result can arrive in a later exchange.
   const toolFailures = new Map<CockpitEvent, boolean>();
+  const toolRefusals = new Map<CockpitEvent, ToolRefusal>();
   if (tab === 'events') {
-    for (const { requested, completed } of detail.toolCalls) {
+    for (const { requested, completed, refused } of detail.toolCalls) {
       if (completed) toolFailures.set(completed, toolResult(requested, completed).failed);
+      const ref = toolRefusal(refused);
+      if (ref) toolRefusals.set(requested, ref);
     }
   }
 
-  const renderEventSummary = (e: CockpitEvent, toolError?: boolean) => {
+  const renderEventSummary = (e: CockpitEvent, toolError?: boolean, refusal?: ToolRefusal) => {
     switch (e.kind) {
       case 'turn.started':
         return <span>{STATE.starting}</span>;
@@ -398,6 +401,18 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
         return (
           <span>
             <code>{e.tool_name}</code> {toolInputSummary(e.tool_input, 80)}
+            {refusal && (
+              <>
+                <span className="sep"> · </span>
+                <span className="warn">{toolRefusalLabel(refusal)}</span>
+                {refusal.paths.length > 0 && (
+                  <>
+                    {' '}
+                    <code>{refusal.paths.join(', ')}</code>
+                  </>
+                )}
+              </>
+            )}
           </span>
         );
       case 'tool.completed': {
@@ -407,6 +422,27 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
             <span className={toolStateClass(state)}>{toolStateLabel(state)}</span>
             {' · '}
             {clip(e.tool_output || '', 80).replace(/\n/g, ' ')}
+          </span>
+        );
+      }
+      case 'wall.refused': {
+        const r = e.refused;
+        const label = r?.unconfirmed ? TOOL_STATE.possiblyRefused : TOOL_STATE.refused;
+        const path = typeof r?.path === 'string' ? r.path.trim() : '';
+        return (
+          <span>
+            <span className="warn">{label}</span>
+            {path ? (
+              <>
+                {' · '}
+                <code>{path}</code>
+              </>
+            ) : e.tool_name ? (
+              <>
+                {' · '}
+                <code>{e.tool_name}</code>
+              </>
+            ) : null}
           </span>
         );
       }
@@ -444,6 +480,7 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
     let costComplete = e.cost_complete === true;
     // A reply's error shows whatever its status; a request shows its reply's.
     let reply: CockpitEvent | undefined = e.kind === 'model.responded' ? e : undefined;
+    let pairedRefusal: ToolRefusal | undefined;
 
     if (!merge) {
       // Each event's own fields only.
@@ -470,7 +507,14 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
         toolName = pair.requested.tool_name;
         toolInput = pair.requested.tool_input;
       }
+      pairedRefusal = toolRefusal(pair?.refused);
     }
+
+    const wallRef = e.kind === 'wall.refused' ? e.refused : undefined;
+    const wallPath = typeof wallRef?.path === 'string' ? wallRef.path.trim() : '';
+    const wallOp = typeof wallRef?.operation === 'string' ? wallRef.operation.trim() : '';
+    const wallProc = typeof wallRef?.process === 'string' ? wallRef.process.trim() : '';
+    const wallCommands = Array.isArray(e.commands) ? e.commands.filter((c): c is string => typeof c === 'string' && c !== '') : [];
 
     return (
       <div className="det">
@@ -551,6 +595,52 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
             </>
           ) : null}
 
+          {pairedRefusal ? (
+            <>
+              <span>Box</span>
+              <span>
+                <span className="warn">{toolRefusalLabel(pairedRefusal)}</span>
+                {pairedRefusal.paths.length > 0 && (
+                  <>
+                    {' · '}
+                    <code>{pairedRefusal.paths.join(', ')}</code>
+                  </>
+                )}
+              </span>
+            </>
+          ) : null}
+
+          {e.kind === 'wall.refused' ? (
+            <>
+              <span>Box</span>
+              <span className="warn">{wallRef?.unconfirmed ? TOOL_STATE.possiblyRefused : TOOL_STATE.refused}</span>
+              {wallPath ? (
+                <>
+                  <span>Path</span>
+                  <span><code>{wallPath}</code></span>
+                </>
+              ) : null}
+              {wallOp ? (
+                <>
+                  <span>Operation</span>
+                  <span><code>{wallOp}</code></span>
+                </>
+              ) : null}
+              {wallProc ? (
+                <>
+                  <span>Process</span>
+                  <span><code>{wallProc}</code></span>
+                </>
+              ) : null}
+              {typeof wallRef?.count === 'number' && wallRef.count > 1 ? (
+                <>
+                  <span>Count</span>
+                  <span>{wallRef.count}</span>
+                </>
+              ) : null}
+            </>
+          ) : null}
+
           {toolsOffered ? (
             <>
               <span>Tools offered</span>
@@ -577,9 +667,16 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
           </div>
         )}
 
+        {wallCommands.length > 0 && (
+          <div className="det-block">
+            <div className="sub-h">{wallCommands.length === 1 ? 'Command' : 'Commands'}</div>
+            <pre className="term">{wallCommands.join('\n')}</pre>
+          </div>
+        )}
+
         {responseText !== undefined && responseText !== '' && (
           <div className="det-block">
-            <div className="sub-h">{e.kind === 'turn.started' ? 'Prompt' : 'Reply'}</div>
+            <div className="sub-h">{e.kind === 'turn.started' ? 'Prompt' : e.kind === 'wall.refused' ? 'Note' : 'Reply'}</div>
             <pre className="term">{responseText}</pre>
           </div>
         )}
@@ -694,7 +791,7 @@ const TurnPanel: React.FC<TurnPanelProps> = ({
                       <td>
                         <code className="ty">{e.kind}</code>
                       </td>
-                      <td className="sm">{renderEventSummary(e, isDenied)}</td>
+                      <td className="sm">{renderEventSummary(e, isDenied, toolRefusals.get(e))}</td>
                       <td className="r">{renderEventDuration(e)}</td>
                     </tr>
                     {isOpen && (
@@ -919,6 +1016,8 @@ export const TabSum: React.FC<{ tab: TabKey; turn: Turn; detail: TurnDetail }> =
       head = plural(detail.toolCalls.length, 'tool call');
       const failed = detail.toolCalls.filter((p) => p.completed && toolResult(p.requested, p.completed).failed).length;
       if (failed) facts.push(<span className="bad">{failed} failed</span>);
+      const refused = detail.toolCalls.filter((p) => toolRefusal(p.refused)).length;
+      if (refused) facts.push(<span className="warn">{refused} refused</span>);
       break;
     }
     case 'changes':

@@ -1,4 +1,4 @@
-import { harnessName } from '../words';
+import { harnessName, TOOL_STATE } from '../words';
 // Call pairing within a turn, shared by the replay and live sources, and the
 // replay source's own grouping of a recorded file into turns and sessions.
 // The rules come from CLIENT_API.md, "Turns".
@@ -142,11 +142,22 @@ export function pairModelCalls(events: CockpitEvent[]): ModelCallPair[] {
 }
 
 // Pair each tool.requested in `calls` with its tool.completed, matched by tool_id
-// across `sessionEvents` (a result can land in another turn after compaction).
+// across `sessionEvents` (a result can land in another turn after compaction),
+// and with any wall.refused events carrying the same tool_id (0.7.7).
 // A call with a tool_id and no matching result is pending. Only a call with no
 // tool_id falls back to the next unused result that also has no tool_id.
 export function pairToolCalls(calls: CockpitEvent[], sessionEvents: CockpitEvent[]): ToolCallPair[] {
   const results = sessionEvents.filter((e) => e.kind === 'tool.completed');
+  const refusalsByTool = new Map<string, CockpitEvent[]>();
+  for (const e of sessionEvents) {
+    if (e.kind !== 'wall.refused' || !e.tool_id || e.refused?.expected) continue;
+    let list = refusalsByTool.get(e.tool_id);
+    if (!list) {
+      list = [];
+      refusalsByTool.set(e.tool_id, list);
+    }
+    list.push(e);
+  }
   const used = new Set<CockpitEvent>();
   const pairs: ToolCallPair[] = [];
   for (const call of calls) {
@@ -161,9 +172,36 @@ export function pairToolCalls(calls: CockpitEvent[], sessionEvents: CockpitEvent
         .find((r) => r.kind === 'tool.completed' && !r.tool_id && !used.has(r));
     }
     if (completed) used.add(completed);
-    pairs.push({ requested: call, completed });
+    const refused = call.tool_id ? refusalsByTool.get(call.tool_id) : undefined;
+    pairs.push(refused ? { requested: call, completed, refused } : { requested: call, completed });
   }
   return pairs;
+}
+
+// What the box's wall.refused events say about one tool call.
+export interface ToolRefusal {
+  // True when every matching wall.refused is unconfirmed (only the system's
+  // refusal words were seen in the tool output, not a wall deny).
+  unconfirmed: boolean;
+  // Non-empty refused paths in order, deduplicated. Empty on Linux and when
+  // unconfirmed; never holds a blank string.
+  paths: string[];
+}
+
+export function toolRefusal(events?: CockpitEvent[]): ToolRefusal | undefined {
+  if (!events || events.length === 0) return undefined;
+  let unconfirmed = true;
+  const paths: string[] = [];
+  for (const e of events) {
+    if (!e.refused?.unconfirmed) unconfirmed = false;
+    const p = typeof e.refused?.path === 'string' ? e.refused.path.trim() : '';
+    if (p && !paths.includes(p)) paths.push(p);
+  }
+  return { unconfirmed, paths };
+}
+
+export function toolRefusalLabel(refusal: Pick<ToolRefusal, 'unconfirmed'>): string {
+  return refusal.unconfirmed ? TOOL_STATE.possiblyRefused : TOOL_STATE.refused;
 }
 
 // One turn's events, oldest first, with its calls paired and its prompt and
