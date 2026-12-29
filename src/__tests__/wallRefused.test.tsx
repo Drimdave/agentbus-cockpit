@@ -90,7 +90,7 @@ describe('wall.refused on tool calls (#357)', () => {
 
     // 1. Tools tab
     await click(tab(r, 'Tools'));
-    expect(q(r, '#d-body .tab-sum')!.textContent).toBe('3 tool calls · 2 failed · 3 refused');
+    expect(q(r, '#d-body .tab-sum')!.textContent).toBe('3 tool calls · 2 failed · 2 refused · 1 possibly refused');
     const cards = Array.from(r.container.querySelectorAll('#d-body .tcard'));
     expect(cards).toHaveLength(3);
 
@@ -112,10 +112,11 @@ describe('wall.refused on tool calls (#357)', () => {
     const reqRows = Array.from(r.container.querySelectorAll('tr.ev')).filter(
       (row) => row.querySelector('.ty')?.textContent === 'tool.requested'
     );
-    expect(reqRows[0].querySelector('.sm')!.textContent).toContain('refused /etc/hosts');
-    expect(reqRows[1].querySelector('.sm')!.textContent).toContain('· refused');
+    expect(reqRows[0].querySelector('.sm .warn')!.textContent).toBe('refused');
+    expect(Array.from(reqRows[0].querySelectorAll('.sm code')).map((c) => c.textContent)).toEqual(['Bash', '/etc/hosts']);
+    expect(reqRows[1].querySelector('.sm .warn')!.textContent).toBe('refused');
     expect(reqRows[1].querySelectorAll('.sm code')).toHaveLength(1); // only tool_name, never a blank path
-    expect(reqRows[2].querySelector('.sm')!.textContent).toContain('· possibly refused');
+    expect(reqRows[2].querySelector('.sm .warn')!.textContent).toBe('possibly refused');
     expect(reqRows[2].querySelectorAll('.sm code')).toHaveLength(1);
 
     const wallRows = Array.from(r.container.querySelectorAll('tr.ev')).filter(
@@ -135,13 +136,17 @@ describe('wall.refused on tool calls (#357)', () => {
     expect(unconfDetail).not.toContain('Operation');
     expect(unconfDetail).not.toContain('Process');
 
-    // Expanding confirmed wall.refused with path shows Path, Operation, Process, Command, Note.
+    // Expanding confirmed wall.refused with path shows labeled Path, Operation, Process metadata and Note.
     await click(wallRows[0]);
-    const confDetail = r.container.querySelector('tr.ev-open')!.textContent!;
-    expect(confDetail).toContain('/etc/hosts');
-    expect(confDetail).toContain('file-write-create');
-    expect(confDetail).toContain('touch');
-    expect(confDetail).toContain('A write outside your folder was refused.');
+    const confOpen = r.container.querySelector('tr.ev-open')!;
+    const kvSpans = Array.from(confOpen.querySelectorAll('.kvs > span')).map((s) => s.textContent);
+    const kv: Record<string, string> = {};
+    for (let i = 0; i + 1 < kvSpans.length; i += 2) kv[kvSpans[i] ?? ''] = kvSpans[i + 1] ?? '';
+    expect(kv['Box']).toBe('refused');
+    expect(kv['Path']).toBe('/etc/hosts');
+    expect(kv['Operation']).toBe('file-write-create');
+    expect(kv['Process']).toBe('touch');
+    expect(confOpen.textContent).toContain('A write outside your folder was refused.');
 
     // 3. CallPanel Reply tab
     await openCall(r.container);

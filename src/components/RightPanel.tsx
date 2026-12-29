@@ -1016,8 +1016,11 @@ export const TabSum: React.FC<{ tab: TabKey; turn: Turn; detail: TurnDetail }> =
       head = plural(detail.toolCalls.length, 'tool call');
       const failed = detail.toolCalls.filter((p) => p.completed && toolResult(p.requested, p.completed).failed).length;
       if (failed) facts.push(<span className="bad">{failed} failed</span>);
-      const refused = detail.toolCalls.filter((p) => toolRefusal(p.refused)).length;
-      if (refused) facts.push(<span className="warn">{refused} refused</span>);
+      const refusals = detail.toolCalls.map((p) => toolRefusal(p.refused)).filter((r): r is ToolRefusal => !!r);
+      const confirmed = refusals.filter((r) => !r.unconfirmed).length;
+      const possible = refusals.length - confirmed;
+      if (confirmed) facts.push(<span className="warn">{confirmed} refused</span>);
+      if (possible) facts.push(<span className="warn">{possible} possibly refused</span>);
       break;
     }
     case 'changes':
