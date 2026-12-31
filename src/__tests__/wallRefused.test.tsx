@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { ReplayDataSource } from '../data/ReplayDataSource';
-import { pairToolCalls, toolRefusal } from '../data/turns';
+import { callRefusal, pairToolCalls, toolRefusal } from '../data/turns';
 import { CockpitEvent } from '../types';
 import { click, ev, jsonl, openCall, render } from './helpers';
 
@@ -39,6 +39,15 @@ describe('wall.refused on tool calls (#357)', () => {
     expect(toolRefusal(pairs[1].refused)).toEqual({ unconfirmed: true, paths: [] });
     expect(pairs[2].refused).toBeUndefined();
     expect(toolRefusal(pairs[2].refused)).toBeUndefined();
+
+    // callRefusal shares the same normalization: trimmed, deduplicated paths and expected filtering.
+    expect(callRefusal(pairs[0].requested, events)).toEqual({ possible: false, paths: ['/etc/hosts'] });
+    expect(callRefusal(pairs[1].requested, events)).toEqual({ possible: true, paths: [] });
+    expect(callRefusal(pairs[2].requested, events)).toBeUndefined();
+    const blankOnlyCall = ev({ kind: 'tool.requested', session: 's1', turn: 'T', exchange: 'x1', tool_id: 'toolu_blank', tool_name: 'Bash' });
+    const blankOnlyRefusal = ev({ kind: 'wall.refused', session: 's1', turn: 'T', tool_id: 'toolu_blank', refused: { path: '   ', operation: '', process: '' } });
+    expect(callRefusal(blankOnlyCall, [blankOnlyCall, blankOnlyRefusal])).toEqual({ possible: false, paths: [] });
+    expect(toolRefusal([blankOnlyRefusal])).toEqual({ unconfirmed: false, paths: [] });
   });
 
   it('shows "refused" with path, "refused" without blank path, and "possibly refused" across Tools, Call, and Events', async () => {

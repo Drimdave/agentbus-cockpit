@@ -195,16 +195,23 @@ export interface ToolRefusal {
   paths: string[];
 }
 
-export function toolRefusal(events?: CockpitEvent[]): ToolRefusal | undefined {
+function summarizeRefusals(events?: CockpitEvent[]): ToolRefusal | undefined {
   if (!events || events.length === 0) return undefined;
+  let count = 0;
   let unconfirmed = true;
   const paths: string[] = [];
   for (const e of events) {
+    if (e.refused?.expected) continue;
+    count += 1;
     if (!e.refused?.unconfirmed) unconfirmed = false;
     const p = typeof e.refused?.path === 'string' ? e.refused.path.trim() : '';
     if (p && !paths.includes(p)) paths.push(p);
   }
-  return { unconfirmed, paths };
+  return count > 0 ? { unconfirmed, paths } : undefined;
+}
+
+export function toolRefusal(events?: CockpitEvent[]): ToolRefusal | undefined {
+  return summarizeRefusals(events);
 }
 
 export function toolRefusalLabel(refusal: Pick<ToolRefusal, 'unconfirmed'>): string {
@@ -223,9 +230,11 @@ export interface CallRefusal {
 // only as its own row in the Events tab.
 export function callRefusal(call: CockpitEvent, events: CockpitEvent[]): CallRefusal | undefined {
   if (!call.tool_id) return undefined;
-  const of = events.flatMap((e) => (e.kind === 'wall.refused' && e.tool_id === call.tool_id && e.refused && !e.refused.expected ? [e.refused] : []));
-  if (of.length === 0) return undefined;
-  return { possible: of.every((r) => r.unconfirmed), paths: [...new Set(of.flatMap((r) => (r.path ? [r.path] : [])))] };
+  const matching = events.filter(
+    (e) => e.kind === 'wall.refused' && e.tool_id === call.tool_id && e.refused && !e.refused.expected
+  );
+  const summary = summarizeRefusals(matching);
+  return summary ? { possible: summary.unconfirmed, paths: summary.paths } : undefined;
 }
 
 // One turn's events, oldest first, with its calls paired and its prompt and
