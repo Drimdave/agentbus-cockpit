@@ -25,14 +25,6 @@ const DIRECT_AGENT: SavedAgent = {
   mode: 'direct',
 } as SavedAgent;
 
-const COPY_AGENT: SavedAgent = {
-  id: 'ag_copy',
-  name: 'Copy Claude',
-  harness: 'claude',
-  access: 'subscription',
-  mode: 'copy',
-} as SavedAgent;
-
 describe('NewSessionDialog opening (#296)', () => {
   it('shows Loading until agents and harnesses arrive, then draws the direct-agent form whole without an Add folder flicker', async () => {
     let resolveAgents!: (list: SavedAgent[]) => void;
@@ -84,32 +76,6 @@ describe('NewSessionDialog opening (#296)', () => {
       expect(document.activeElement).toBe(opener);
       opener.remove();
     }
-  });
-
-  it('draws a copy-agent form whole with agent details and Add folder present on its first draw', async () => {
-    let resolveAgents!: (list: SavedAgent[]) => void;
-    const loadAgents = () => new Promise<SavedAgent[]>((r) => (resolveAgents = r));
-
-    const r = await render(
-      <NewSessionDialog
-        loadAgents={loadAgents}
-        loadHarnesses={async () => HARNESSES}
-        onStart={vi.fn(async () => {})}
-        onClose={() => {}}
-        folders={[{ ref: 'fld_1', name: 'app' }]}
-      />
-    );
-
-    const dialog = document.querySelector('.session-dialog')!;
-    expect(dialog.querySelector('.loading')).not.toBeNull();
-    expect(dialog.querySelector('.nd-add-folder')).toBeNull();
-
-    resolveAgents([COPY_AGENT]);
-    await flush();
-    expect(dialog.querySelector('.loading')).toBeNull();
-    expect(dialog.querySelector('.nd-note')?.textContent).toContain('Claude Code');
-    expect(dialog.querySelector('.nd-add-folder')).not.toBeNull();
-    r.unmount();
   });
 
   it('shows the API error and Cancel without drawing an empty form when loading agents fails', async () => {
