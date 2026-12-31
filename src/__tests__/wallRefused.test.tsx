@@ -95,17 +95,16 @@ describe('wall.refused on tool calls (#357)', () => {
     expect(cards).toHaveLength(3);
 
     // Card 1: confirmed with path
-    expect(cards[0].querySelector('.tref')!.textContent).toBe('refused · /etc/hosts');
-    expect(cards[0].querySelector('.tref code')!.textContent).toBe('/etc/hosts');
+    expect(cards[0].querySelector('.refused')!.textContent).toBe('refused · /etc/hosts');
+    expect(cards[0].querySelector('.refused code')!.textContent).toBe('/etc/hosts');
 
     // Card 2: confirmed with empty path — no blank path, no trailing separator, no empty <code>
-    expect(cards[1].classList.contains('refused')).toBe(true);
-    expect(cards[1].querySelector('.tref')!.textContent).toBe('refused');
-    expect(cards[1].querySelector('.tref code')).toBeNull();
+    expect(cards[1].querySelector('.refused')!.textContent).toBe('refused');
+    expect(cards[1].querySelector('.refused code')).toBeNull();
 
     // Card 3: unconfirmed with empty path — "possibly refused", no blank path
-    expect(cards[2].querySelector('.tref')!.textContent).toBe('possibly refused');
-    expect(cards[2].querySelector('.tref code')).toBeNull();
+    expect(cards[2].querySelector('.refused')!.textContent).toBe('possibly refused');
+    expect(cards[2].querySelector('.refused code')).toBeNull();
 
     // 2. Events tab
     await click(tab(r, 'Events'));
@@ -153,10 +152,10 @@ describe('wall.refused on tool calls (#357)', () => {
     await click(tab(r, 'Reply'));
     const askedRows = Array.from(r.container.querySelectorAll('.asked tbody tr'));
     expect(askedRows).toHaveLength(3);
-    expect(askedRows[0].querySelector('td:last-child')!.textContent).toBe('failed · refused /etc/hosts');
-    expect(askedRows[1].querySelector('td:last-child')!.textContent).toBe('ok · refused');
+    expect(askedRows[0].querySelector('td:last-child')!.textContent).toBe('failedrefused · /etc/hosts');
+    expect(askedRows[1].querySelector('td:last-child')!.textContent).toBe('okrefused');
     expect(askedRows[1].querySelector('td:last-child code')).toBeNull();
-    expect(askedRows[2].querySelector('td:last-child')!.textContent).toBe('failed · possibly refused');
+    expect(askedRows[2].querySelector('td:last-child')!.textContent).toBe('failedpossibly refused');
     expect(askedRows[2].querySelector('td:last-child code')).toBeNull();
 
     r.unmount();

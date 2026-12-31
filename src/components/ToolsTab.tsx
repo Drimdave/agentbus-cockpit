@@ -1,8 +1,8 @@
 import React from 'react';
 import { formatElapsed, ToolCard, ToolGroup, toolGroups } from '../data/liveStatus';
-import { toolRefusalLabel } from '../data/turns';
 import { CockpitEvent, ModelCallPair, TurnDetail } from '../types';
 import { formatCost, formatDuration } from '../utils/format';
+import { Refused, refusedWord } from './Refused';
 
 // An Edit shows at most this many diff lines, a Write this many of its new
 // file, a script this many of its lines; the rest is counted.
@@ -90,10 +90,8 @@ interface CardProps {
 
 const Card: React.FC<CardProps> = ({ card, grouped, now, running, isOpen, onToggle, renderDetail }) => {
   const r = card.result;
-  const ref = card.refused;
-  const refLabel = ref ? toolRefusalLabel(ref) : undefined;
   const open = !r && running;
-  const cls = ['tcard', open ? 'running' : '', r?.failed ? 'failed' : ref ? 'refused' : '', isOpen ? 'sel' : ''].filter(Boolean).join(' ');
+  const cls = ['tcard', open ? 'running' : '', r?.failed ? 'failed' : '', isOpen ? 'sel' : ''].filter(Boolean).join(' ');
   // A tool alone has its own time; tools of one reply show it once, on the group.
   const took = !grouped && card.endedMs !== undefined ? ` · ${formatElapsed(card.endedMs - card.startedMs)}` : '';
   const right = r ? (
@@ -109,7 +107,7 @@ const Card: React.FC<CardProps> = ({ card, grouped, now, running, isOpen, onTogg
   // The header's spans are read as one run of text, so the button names its
   // parts itself, with spaces between them.
   const state = r ? r.text + took : open ? 'running' : 'no result';
-  const name = [card.label, card.target, refLabel, state].filter(Boolean).join(' ');
+  const name = [card.label, card.target, state, card.refusal && refusedWord(card.refusal)].filter(Boolean).join(' ');
   return (
     <div className={cls} data-tool={card.pair.requested.tool_name}>
       <button type="button" className="tcard-h" aria-label={name} aria-expanded={isOpen} onClick={() => onToggle(card.pair.requested.id, isOpen)}>
@@ -120,18 +118,8 @@ const Card: React.FC<CardProps> = ({ card, grouped, now, running, isOpen, onTogg
       {card.diff && <Diff del={card.diff.del} add={card.diff.add} />}
       {card.write && <WriteLines lines={card.write} />}
       {card.script && <Script text={card.script} />}
-      {ref && (
-        <div className="tref" title={ref.paths.length > 0 ? ref.paths.join(', ') : undefined}>
-          <span className="warn">{refLabel}</span>
-          {ref.paths.length > 0 && (
-            <>
-              <span className="sep"> · </span>
-              <code>{ref.paths.join(', ')}</code>
-            </>
-          )}
-        </div>
-      )}
       {r?.failed && r.why && <div className="why">{r.why}</div>}
+      {card.refusal && <Refused refusal={card.refusal} all={isOpen} />}
       {isOpen && (
         <div className="tcard-open">
           <div className="sub-h">Request</div>
